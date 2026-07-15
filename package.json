@@ -1,0 +1,13 @@
+{
+  "name": "sovereign-stack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily follow-through tracker. Commit one move, resolve it the next morning.",
+  "scripts": {
+    "dev": "wrangler pages dev . --kv STACK_KV",
+    "dev:remote": "wrangler pages dev . --kv STACK_KV --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
