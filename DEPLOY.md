@@ -83,25 +83,50 @@ First deploy takes under a minute. It'll succeed but `/api/entries` will 500 —
 **Settings → Bindings → Add → KV Namespace**
 
 - **Variable name:** `STACK_KV` — must match exactly; `env.STACK_KV` is what the functions call
-- **KV namespace:** select your existing one from Step 2
+- **Production** → select your existing namespace from Step 2
+- **Preview** → select a **separate, empty namespace**. Create one first:
 
-Add it for **Production** and **Preview** both, or preview deploys will 500.
+```bash
+npx wrangler kv namespace create STACK_KV_PREVIEW
+```
+
+> **Do not point Preview at your real namespace.** Preview deployment URLs are public by default and permanent — they stay live until you manually delete the deployment. Binding Preview to real data turns every branch push into a permanent public read/write endpoint on your diary. A throwaway preview namespace means an exposed preview URL leaks nothing.
 
 **Redeploy for the binding to take effect** — bindings apply at deploy time, so an existing deployment won't pick it up. Deployments → latest → **Retry deployment**.
 
 ---
 
-## Step 5 — Lock it down with Access
+## Step 5 — Lock it down with Access (two configs, not one)
 
-The API has no auth of its own. Anyone hitting `/api/entries` reads your diary. Put Access in front:
+The API has no auth of its own. Anyone who reaches `/api/entries` reads your diary. Access is the only control — so it has to actually cover everything.
+
+**The trap:** the Pages *"Enable access policy"* toggle protects **preview deployments only**. It does *not* cover your production `*.pages.dev` or custom domain, despite the name. You need both of the following.
+
+### 5a — Previews
+
+**Settings → General → Enable access policy**
+
+Creates a policy over `*.<project>.pages.dev`. Keep the wildcard `*` in the Subdomain field — that's what scopes it to preview URLs.
+
+### 5b — Production (separate application)
 
 **Zero Trust → Access → Applications → Add a self-hosted application**
 
-- Domain: your `*.pages.dev` (or custom domain)
-- Path: leave blank to cover the whole site
+- Domain: your production `<project>.pages.dev` and your custom domain if you have one
+- Path: leave blank — cover the whole origin, not just `/api`
 - Policy: Allow → Emails → your address
 
-Cover the whole origin, not just `/api` — the app is useless without the API anyway, and one rule is one thing to get wrong.
+### Verify both
+
+```bash
+# both should return an Access redirect/challenge, not 200 with your data
+curl -sI https://<project>.pages.dev/api/entries | head -1
+curl -sI https://<hash>.<project>.pages.dev/api/entries | head -1
+```
+
+If either returns `200`, that surface is exposed. Fix before logging anything real.
+
+> **Housekeeping:** preview deployments are permanent and accumulate. Past ~100 deployments you can't even delete the project without clearing them first. Periodically: `npx wrangler pages deployment list --project-name sovereign-stack` and delete the stale ones.
 
 ---
 
@@ -139,6 +164,24 @@ Pages rebuilds and deploys on every push to `main`. PRs get preview deployments 
 **Reading logs:** Deployments → the deployment → **Functions** tab → real-time logs. Your `{error, detail}` responses surface there.
 
 ---
+
+## Making the repo public
+
+Safe. Nothing sensitive is committed:
+
+| | |
+|---|---|
+| Secrets/tokens | none — auth is Access at the edge, not in code |
+| Account or namespace IDs | placeholders only; `wrangler.toml`/`.jsonc` are gitignored |
+| Your entries | live in KV, never in git; `backups/*` is gitignored |
+| Fork risk | PRs from forked repos **don't** create previews — a stranger can't get a deployment bound to your KV |
+
+The repo does advertise that `/api/entries` has no auth of its own. That's fine — Access is the control and obscurity never was. But it means **Step 5 is load-bearing**: do both configs before making the repo public.
+
+Two habits worth keeping:
+
+- Never commit `wrangler.toml`/`wrangler.jsonc` with `kv_namespaces` ids. Configure bindings in the dashboard.
+- Check before the first public push: `git ls-files | grep -i -E 'backup|\.env|dev\.vars|wrangler'` should return nothing.
 
 ## Things worth knowing
 

@@ -5,7 +5,8 @@
   "description": "Daily follow-through tracker. Commit one move, resolve it the next morning.",
   "scripts": {
     "dev": "wrangler pages dev . --kv STACK_KV",
-    "dev:remote": "wrangler pages dev . --kv STACK_KV --remote"
+    "dev:remote": "wrangler pages dev . --kv STACK_KV --remote",
+    "preflight": "git ls-files | grep -i -E 'backup|\\.env|dev\\.vars|wrangler\\.(toml|jsonc)' && echo 'STOP: sensitive file tracked' && exit 1 || echo 'clean \u2014 safe to push public'"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

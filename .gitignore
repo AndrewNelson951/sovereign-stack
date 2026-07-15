@@ -1,6 +1,20 @@
+# dependencies
 node_modules/
+
+# wrangler local state + local secrets
 .wrangler/
 .dev.vars
+.dev.vars.*
+
+# exported diary data — never commit
+backups/*
+!backups/.gitkeep
+
+# cloudflare config that carries namespace ids
+wrangler.toml
+wrangler.jsonc
+
+# misc
 *.log
 .DS_Store
-backups/*.json
+.env
